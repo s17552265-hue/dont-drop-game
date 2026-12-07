@@ -1,0 +1,188 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>DON'T DROP!</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10172b;color:white;font-family:Arial,sans-serif;text-align:center;overflow:hidden}
+#game{display:block;width:100vw;height:100dvh;max-width:500px;margin:auto;background:linear-gradient(#18294b,#10172b);touch-action:manipulation}
+.panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#091020cc;padding:20px}
+.card{background:#202e4c;border:1px solid #52658d;border-radius:22px;padding:25px;width:min(90%,340px);box-shadow:0 10px 40px #0008}
+h1{font-size:38px;margin:5px;color:#ffd45c}
+p{color:#d7e2fa}
+button{border:0;border-radius:14px;padding:14px 20px;margin:7px;background:#ffd45c;color:#18213a;font-size:17px;font-weight:bold;width:100%;cursor:pointer}
+button.secondary{background:#52658d;color:white}
+.hidden{display:none!important}
+#hud{position:fixed;top:12px;left:0;width:100%;display:flex;justify-content:space-around;pointer-events:none;font-weight:bold;font-size:18px;text-shadow:0 2px 5px black}
+#pause{position:fixed;top:55px;right:15px;width:auto;padding:9px 15px}
+#hint{position:fixed;bottom:18px;left:0;width:100%;color:#d7e2fa;pointer-events:none;font-size:14px}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud" class="hidden">
+<span>⭐ <b id="score">0</b></span>
+<span>🪙 <b id="coins">0</b></span>
+<span>🏆 <b id="best">0</b></span>
+</div>
+<button id="pause" class="hidden" onclick="pauseGame()">Ⅱ</button>
+<div id="hint" class="hidden">Коснись экрана, чтобы прыгнуть!</div>
+
+<div id="menu" class="panel">
+ <div class="card">
+  <h1>DON'T DROP!</h1>
+  <p>Прыгай, собирай монеты и избегай препятствий!</p>
+  <p>Лучший результат: <b id="menuBest">0</b></p>
+  <button onclick="startGame()">ИГРАТЬ</button>
+  <button class="secondary" onclick="openShop()">МАГАЗИН 🎨</button>
+ </div>
+</div>
+
+<div id="shop" class="panel hidden">
+ <div class="card">
+  <h2>МАГАЗИН 🎨</h2>
+  <p>Твои монеты: <b id="shopCoins">0</b> 🪙</p>
+  <button onclick="buySkin(0)">⚪ Белый — бесплатно</button>
+  <button onclick="buySkin(1)">🟢 Зелёный — 20 монет</button>
+  <button onclick="buySkin(2)">🟣 Фиолетовый — 40 монет</button>
+  <button class="secondary" onclick="closeShop()">НАЗАД</button>
+ </div>
+</div>
+
+<div id="over" class="panel hidden">
+ <div class="card">
+  <h1>ИГРА ОКОНЧЕНА</h1>
+  <p>Твой результат: <b id="finalScore">0</b></p>
+  <button onclick="startGame()">ЕЩЁ РАЗ</button>
+  <button class="secondary" onclick="goMenu()">В МЕНЮ</button>
+ </div>
+</div>
+
+<div id="paused" class="panel hidden">
+ <div class="card">
+  <h1>ПАУЗА</h1>
+  <button onclick="resumeGame()">ПРОДОЛЖИТЬ</button>
+  <button class="secondary" onclick="goMenu()">В МЕНЮ</button>
+ </div>
+</div>
+
+<script>
+const canvas=document.getElementById('game');
+const ctx=canvas.getContext('2d');
+const W=360,H=640;
+canvas.width=W;canvas.height=H;
+
+let running=false,paused=false,score=0,coins=Number(localStorage.coins||0);
+let best=Number(localStorage.best||0),speed=4,frame=0;
+let player={x:75,y:490,vy:0,r:17,ground:true};
+let obstacles=[],treasures=[];
+let skin=Number(localStorage.skin||0);
+const skins=['#ffffff','#4ee49a','#bd83ff'];
+
+function show(id){document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));document.getElementById(id).classList.remove('hidden')}
+function updateHUD(){
+ document.getElementById('score').textContent=score;
+ document.getElementById('coins').textContent=coins;
+ document.getElementById('best').textContent=best;
+ document.getElementById('menuBest').textContent=best;
+}
+function startGame(){
+ score=0;speed=4;frame=0;obstacles=[];treasures=[];
+ player.y=490;player.vy=0;player.ground=true;
+ running=true;paused=false;
+ show('none');
+ document.getElementById('hud').classList.remove('hidden');
+ document.getElementById('pause').classList.remove('hidden');
+ document.getElementById('hint').classList.remove('hidden');
+ updateHUD();
+}
+function jump(){
+ if(running&&!paused&&player.ground){player.vy=-13;player.ground=false}
+}
+canvas.addEventListener('pointerdown',jump);
+function pauseGame(){if(!running)return;paused=true;show('paused')}
+function resumeGame(){paused=false;show('none')}
+function goMenu(){
+ running=false;paused=false;
+ document.getElementById('hud').classList.add('hidden');
+ document.getElementById('pause').classList.add('hidden');
+ document.getElementById('hint').classList.add('hidden');
+ updateHUD();show('menu');
+}
+function openShop(){
+ document.getElementById('shopCoins').textContent=coins;show('shop')
+}
+function closeShop(){updateHUD();show('menu')}
+function buySkin(n){
+ let cost=[0,20,40][n];
+ if(skin===n){alert('Этот цвет уже выбран!');return}
+ if(coins<cost){alert('Пока недостаточно монет!');return}
+ coins-=cost;skin=n;
+ localStorage.coins=coins;localStorage.skin=skin;
+ document.getElementById('shopCoins').textContent=coins;
+ updateHUD();alert('Новый цвет выбран!');
+}
+function endGame(){
+ running=false;
+ best=Math.max(best,score);
+ localStorage.best=best;
+ localStorage.coins=coins;
+ document.getElementById('finalScore').textContent=score;
+ document.getElementById('hud').classList.add('hidden');
+ document.getElementById('pause').classList.add('hidden');
+ document.getElementById('hint').classList.add('hidden');
+ updateHUD();show('over');
+}
+function circle(x,y,r,color){
+ ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()
+}
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ let bg=ctx.createLinearGradient(0,0,0,H);
+ bg.addColorStop(0,'#203b65');bg.addColorStop(1,'#10172b');
+ ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#405b82';ctx.fillRect(0,515,W,125);
+ ctx.fillStyle='#7897bd';ctx.fillRect(0,515,W,5);
+ for(let i=0;i<9;i++){
+  let x=(i*57-(frame*speed)%57);
+  circle(x,80+(i%3)*55,2,'#d7e7ff');
+ }
+ if(running&&!paused){
+  frame++;score+=1;
+  speed=4+Math.min(score/250,5);
+  if(frame%85===0)obstacles.push({x:W+20,w:25,h:30+Math.random()*25});
+  if(frame%65===0)treasures.push({x:W+20,y:430-Math.random()*100});
+  player.vy+=0.65;player.y+=player.vy;
+  if(player.y>=490){player.y=490;player.vy=0;player.ground=true}
+  obstacles.forEach(o=>o.x-=speed);
+  treasures.forEach(t=>t.x-=speed);
+  obstacles=obstacles.filter(o=>o.x>-40);
+  treasures=treasures.filter(t=>t.x>-30);
+  for(let o of obstacles){
+   if(player.x+player.r>o.x&&player.x-player.r<o.x+o.w&&player.y+player.r>515-o.h)endGame();
+  }
+  treasures=treasures.filter(t=>{
+   if(Math.hypot(player.x-t.x,player.y-t.y)<player.r+12){coins++;return false}
+   return true;
+  });
+  if(score%5===0)updateHUD();
+ }
+ obstacles.forEach(o=>{
+  ctx.fillStyle='#ff647c';ctx.fillRect(o.x,515-o.h,o.w,o.h);
+  ctx.fillStyle='#ffb0bb';ctx.fillRect(o.x,515-o.h,o.w,5);
+ });
+ treasures.forEach(t=>{
+  circle(t.x,t.y,11,'#ffce45');circle(t.x,t.y,5,'#fff0a8');
+ });
+ circle(player.x,player.y,player.r,skins[skin]);
+ circle(player.x-5,player.y-5,5,'#ffffff');
+ requestAnimationFrame(draw);
+}
+draw();
+updateHUD();
+</script>
+</body>
+</html>
